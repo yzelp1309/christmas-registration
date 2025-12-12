@@ -1,0 +1,156 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Christmas Devotional Registration</title>
+<style>
+body { font-family: Arial, sans-serif; background: #f4f4f4; padding: 20px; }
+.container { max-width: 900px; margin: auto; background: #fff; padding: 20px; border-radius: 12px; box-shadow: 0 4px 10px rgba(0,0,0,0.1); }
+h2 { text-align: center; margin-bottom: 20px; }
+label { display: block; margin-top: 10px; font-weight: bold; }
+input, select, button { width: 100%; padding: 10px; margin-top: 5px; border-radius: 8px; border: 1px solid #ccc; font-size: 16px; }
+button { background: #1e90ff; color: white; border: none; margin-top: 15px; cursor: pointer; }
+button:hover { background: #0f6cd1; }
+#countBox { background: #e3f4ff; padding: 10px; border-radius: 8px; margin-top: 20px; text-align: center; font-size: 18px; font-weight: bold; }
+#summary { background: #fff7e0; padding: 15px; border-radius: 10px; margin-top: 20px; }
+.controls { display: flex; gap: 10px; margin-top: 10px; }
+.controls input { flex: 1; }
+#qrCode { text-align: center; margin-top: 20px; }
+.org-RS { color: #d35400; font-weight: bold; }
+.org-EQ { color: #2980b9; font-weight: bold; }
+.org-SA { color: #27ae60; font-weight: bold; }
+.org-Primary { color: #8e44ad; font-weight: bold; }
+@media print {
+  body { background: white; padding: 0; }
+  .container { box-shadow: none; padding: 0; }
+  #regForm, .controls, #qrCode { display: none; }
+  #summary { page-break-inside: avoid; }
+  h4 { margin-bottom: 5px; }
+  ul { margin-top: 0; margin-bottom: 15px; }
+}
+</style>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+</head>
+<body>
+<div class="container">
+<h2>Christmas Devotional Registration</h2>
+<form id="regForm">
+<label>Family Name</label>
+<input type="text" id="familyName" required />
+<label>Member Full Name</label>
+<input type="text" id="memberName" required />
+<label>Organization</label>
+<select id="organization" required>
+<option value="RS">Relief Society (RS)</option>
+<option value="EQ">Elders Quorum (EQ)</option>
+<option value="SA">Single Adults (SA)</option>
+<option value="Primary">Primary</option>
+</select>
+<label>Contact Number</label>
+<input type="text" id="contact" required />
+<button type="submit">Register</button>
+</form>
+<div id="countBox">Total Families Registered: <span id="totalFamilies">0</span></div>
+<div id="orgCounts">RS: 0 | EQ: 0 | SA: 0 | Primary: 0</div>
+<div class="controls">
+<input type="text" id="searchBox" placeholder="Search by family or member..." />
+<select id="filterOrg">
+<option value="All">All Organizations</option>
+<option value="RS">RS</option>
+<option value="EQ">EQ</option>
+<option value="SA">SA</option>
+<option value="Primary">Primary</option>
+</select>
+<button id="exportBtn">Export CSV</button>
+</div>
+<div id="summary">
+<h3>Family Group Summary</h3>
+<div id="familyList">Loading...</div>
+</div>
+<div id="qrCode">
+<h3>Scan QR to Open Registration Form</h3>
+<div id="qrcode"></div>
+<p>Scan this QR code to open the form directly from Google Drive.</p>
+</div>
+</div>
+<script>
+// QR code using Google Drive link
+const formURL = "https://drive.google.com/uc?export=download&id=1ETBQ5WkAgbkIkztAyQeJhGC8BtsMG4ko";
+new QRCode(document.getElementById("qrcode"), { text: formURL, width: 128, height: 128 });
+
+function loadRegistrations() { return JSON.parse(localStorage.getItem("members")) || []; }
+function saveRegistrations(data) { localStorage.setItem("members", JSON.stringify(data)); }
+function generateRaffleNumber() { return 'RN' + Math.floor(Math.random() * 10000); }
+function orgClass(org) { return 'org-' + org; }
+
+function updateSummary(search='', filter='All') {
+const data = loadRegistrations();
+const families = {};
+let rsCount = 0, eqCount = 0, saCount = 0, primaryCount = 0;
+
+data.forEach(entry => {
+if (search && !entry.familyName.toLowerCase().includes(search.toLowerCase()) && !entry.memberName.toLowerCase().includes(search.toLowerCase())) return;
+if (filter !== 'All' && entry.organization !== filter) return;
+if (!families[entry.familyName]) { families[entry.familyName] = []; }
+if (!entry.raffleNumber) { entry.raffleNumber = generateRaffleNumber(); }
+families[entry.familyName].push(entry);
+// Count members per organization
+if(entry.organization === 'RS') rsCount++;
+else if(entry.organization === 'EQ') eqCount++;
+else if(entry.organization === 'SA') saCount++;
+else if(entry.organization === 'Primary') primaryCount++;
+});
+saveRegistrations(data);
+const familyListDiv = document.getElementById("familyList");
+familyListDiv.innerHTML = "";
+Object.keys(families).forEach(fam => {
+const members = families[fam].map(m => `<li>${m.memberName} - <span class="${orgClass(m.organization)}">${m.organization}</span> | Raffle: ${m.raffleNumber}</li>`).join("");
+familyListDiv.innerHTML += `<h4>${fam}</h4><ul>${members}</ul>`;
+});
+document.getElementById("totalFamilies").textContent = Object.keys(families).length;
+document.getElementById("orgCounts").textContent = `RS: ${rsCount} | EQ: ${eqCount} | SA: ${saCount} | Primary: ${primaryCount}`;
+}
+
+// Form submit
+document.getElementById("regForm").addEventListener("submit", function(e){
+e.preventDefault();
+const data = loadRegistrations();
+const newEntry = {
+familyName: document.getElementById("familyName").value,
+memberName: document.getElementById("memberName").value,
+organization: document.getElementById("organization").value,
+contact: document.getElementById("contact").value,
+raffleNumber: generateRaffleNumber()
+};
+data.push(newEntry);
+saveRegistrations(data);
+updateSummary(document.getElementById("searchBox").value, document.getElementById("filterOrg").value);
+alert("Registration added!");
+document.getElementById("regForm").reset();
+});
+
+// Search & filter
+document.getElementById("searchBox").addEventListener("input", function(){ updateSummary(this.value, document.getElementById("filterOrg").value); });
+document.getElementById("filterOrg").addEventListener("change", function(){ updateSummary(document.getElementById("searchBox").value, this.value); });
+
+// Export CSV
+document.getElementById("exportBtn").addEventListener("click", function(e){
+e.preventDefault();
+const data = loadRegistrations();
+if(!data.length){ alert('No data to export'); return; }
+const headers = ['Family Name','Member Name','Organization','Contact','Raffle Number'];
+const csv = [headers.join(',')].concat(data.map(d=>[d.familyName,d.memberName,d.organization,d.contact,d.raffleNumber].join(','))).join('\n');
+const blob = new Blob([csv],{type:'text/csv'});
+const url = URL.createObjectURL(blob);
+const a = document.createElement('a');
+a.href = url;
+a.download = 'ChristmasDevotional_Registrations.csv';
+a.click();
+URL.revokeObjectURL(url);
+});
+
+updateSummary();
+</script>
+</body>
+</html>
